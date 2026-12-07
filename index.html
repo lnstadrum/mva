@@ -337,104 +337,6 @@
   </section>
 
   <section>
-    <h2>Single Instruction Multiple Data</h2>
-
-    <ul>
-      <li>Signal and image processing: apply the same instructions to many data samples.</li>
-      <li>Problem: decoding the same instructions over and over again is a waste of resources.</li>
-      <li>Solution: apply each instruction to several data samples.</li>
-      <li>Vertical vector instruction<br>
-        <img src="diagrams/vop.svg"></li>
-      <li>Horizontal vector instruction<br>
-        <img src="diagrams/hop.svg"></li>
-      <li>Operate on <em>vectors</em> stored in a dedicated register file</li>
-      <ul>
-        <li>SSE, NEON: 128 bits = 2 &times; double or int64 / 4 &times; float or int32 / 8 &times; int16 / 16 &times; int8</li>
-        <li>AVX: 256 bits = 4 &times; double or int64 / 8 &times; float or int32 / 16 &times; int16 / 32 &times; int8</li>
-        <li>AVX-512: 512 bits = 8 &times; double or int64 / 16 &times; float or int32 / 32 &times; int16 / 64 &times; int8</li>
-        <li>SVE: Register size is implementation dependent</li>
-      </ul>
-    </ul>
-  </section>
-
-  <section>
-    <h2>Programming for SIMD</h2>
-
-    <ul>
-      <li>Control flow is the same for all samples (no if/else)!<br>
-        &rarr; Compute both, then choose.</li>
-      <li>Cannot use recursion.<br>
-        &rarr; Use a different algorithm.</li>
-      <li>Sample number must be a multiple of vector size.<br>
-        &rarr; Round up in memory allocation, process a few useless samples.</li>
-      <li>Vector elements must/should be contiguous in memory.<br>
-        &rarr; Prefer structure of arrays over array of structures.</li>
-      <li>Compilers are bad at vectorizing (and programmers are bad at writing vectorizable code).<br>
-        &rarr; Use intrinsic functions to force both programmers and compilers.</li>
-      <li>Along which dimension should we vectorize an image?</li>
-      <ul>
-        <li>Channels: RGB images, 4-element vectors: introduce useless 4th channel (<em>opacity</em>).<br>
-          &rarr; Store images as RGBA|RGBA|&mldr;</li>
-        <li>Rows: more flexible (works for any number of channels and any vector size).<br>
-          &rarr; For RGB images, store each channel in its own location.</li>
-        <li>Columns: bad idea (pixels are not stored contiguously).</li>
-      </ul>
-    </ul>
-
-    <footer>
-      See intrinsics references for <a href="https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html">x86</a> and <a href="https://developer.arm.com/architectures/instruction-sets/intrinsics/">ARM</a>
-    </footer>
-  </section>
-
-  <section>
-    <h2>Multitasking, Multiprocessing, Multithreading</h2>
-
-    <ul>
-      <li>CPUs typically work on more than one task at a time:<br>
-        Display slides, check mail in background, install updates&mldr;</li>
-      <li><em>Preemptive multitasking:</em> OS switches task every few milliseconds (1 ms = 1 million cycles at 1 GHz).</li>
-      <li><em>Multiprocessing:</em> several CPUs (or one CPU with several <em>cores</em>) execute several tasks in parallel.</li>
-      <li><em>Heterogeneous topology:</em> different cores (using the same instruction set) inside one CPU:<br>
-        Performance and efficiency cores.</li>
-      <li><em>Multithreading:</em> inside a single <em>process</em>, split execution into several <em>threads</em> which execute in parallel.<br>
-        Example mail client: one thread for the UI, one for talking to the server, one for search indexing.<br>
-        Because slow tasks run in the background, the UI remains responsive.</li>
-      <li><em>Simultaneous multithreading</em> (SMT) aka <em>Hyper-Threading:</em> one physical core pretends to be two cores,<br>
-        fetches instructions from two different threads and mixes the instructions in its instruction queue.</li>
-      <li>Multithreading allows each thread to work on a completely different task.<br>
-        But we can also use it to split one big task (image processing) among several cores.</li>
-    </ul>
-  </section>
-
-  <section>
-    <h2>Programming for Multithreading</h2>
-
-    <ul>
-      <li>Multiple threads must not write to the same memory address at the same time (bug).</li>
-      <li>Multiple threads should avoid writing to neighboring memory addresses at the same time (slow).</li>
-      <li>Execution speed can vary between threads.<br>
-        Interrupted by the OS or running on different types of cores.</li>
-      <li>Synchronizing data between threads is hard (requires mutexes and atomic variables).<br>
-        Better let different threads work on unrelated problems.</li>
-      <li>Recipe: divide your image into <em>tiles</em> and process each tile in a separate thread.</li>
-      <li>Neighborhood filters require overlap between tiles to produce the correct output.</li>
-      <li>How many tiles? What is the best tile size and shape?</li>
-      <ul>
-        <li>To keep all cores busy, need much more tiles than cores<br>
-          (5-10 times more to avoid waiting for the last tile).</li>
-        <li>Creating a thread is not free, only create threads that have a significant amount of work to do<br>
-          (one thread per pixel is a very bad idea).</li>
-        <li>Square tiles are best to minimize overlap (example: 256 &times; 256).</li>
-        <li>Horizontal bands are best to have consecutive memory access (example: 4000 &times; 16).</li>
-      </ul>
-    </ul>
-
-    <footer>
-      Use <a href="https://en.cppreference.com/w/cpp/thread/thread">std::thread</a> or try <a href="https://www.openmp.org">OpenMP</a>
-    </footer>
-  </section>
-
-  <section>
     <h2>Memory Hierarchy</h2>
 
     <div class="flex">
@@ -453,7 +355,6 @@
         </li>
         <li><em>Cache miss:</em> occurs when the requested memory address is not found in a given cache.</li>
         <li><em>Stalled thread:</em> thread waiting for data from memory.</li>
-        <li>SMT: cache is shared between two threads.</li>
       </ul>
       <img class="flex-col-25" src="diagrams/Multi-core_cache_pyramid.svg">
     </div>
@@ -488,6 +389,47 @@
   </section>
 
   <section>
+    <h2>Single Instruction Multiple Data</h2>
+
+    <ul>
+      <li>Signal and image processing: apply the same instructions to many data samples.</li>
+      <li>Problem: decoding the same instructions over and over again is a waste of resources.</li>
+      <li>Solution: apply each instruction to several data samples.</li>
+      <li>Vertical vector instruction<br>
+        <img src="diagrams/vop.svg"></li>
+      <li>Horizontal vector instruction<br>
+        <img src="diagrams/hop.svg"></li>
+      <li>Operate on <em>vectors</em> stored in a dedicated register file</li>
+      <ul>
+        <li>SSE, NEON: 128 bits = 2 &times; double or int64 / 4 &times; float or int32 / 8 &times; int16 / 16 &times; int8</li>
+        <li>AVX: 256 bits = 4 &times; double or int64 / 8 &times; float or int32 / 16 &times; int16 / 32 &times; int8</li>
+        <li>AVX-512: 512 bits = 8 &times; double or int64 / 16 &times; float or int32 / 32 &times; int16 / 64 &times; int8</li>
+        <li>SVE: Register size is implementation dependent</li>
+      </ul>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Multitasking, Multiprocessing, Multithreading</h2>
+
+    <ul>
+      <li>CPUs typically work on more than one task at a time:<br>
+        Display slides, check mail in background, install updates&mldr;</li>
+      <li><em>Preemptive multitasking:</em> OS switches task every few milliseconds (1 ms = 1 million cycles at 1 GHz).</li>
+      <li><em>Multiprocessing:</em> several CPUs (or one CPU with several <em>cores</em>) execute several tasks in parallel.</li>
+      <li><em>Heterogeneous topology:</em> different cores (using the same instruction set) inside one CPU:<br>
+        Performance and efficiency cores.</li>
+      <li><em>Multithreading:</em> inside a single <em>process</em>, split execution into several <em>threads</em> which execute in parallel.<br>
+        Example mail client: one thread for the UI, one for talking to the server, one for search indexing.<br>
+        Because slow tasks run in the background, the UI remains responsive.</li>
+      <li><em>Simultaneous multithreading</em> (SMT) aka <em>Hyper-Threading:</em> one physical core pretends to be two cores,<br>
+        fetches instructions from two different threads and mixes the instructions in its instruction queue.</li>
+      <li>Multithreading allows each thread to work on a completely different task.<br>
+        But we can also use it to split one big task (image processing) among several cores.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>Programming for Cache</h2>
 
     <ul>
@@ -519,6 +461,63 @@
     <footer>
       <q>It takes so long to get there [to main memory], your program will not run at any reasonable speed if you go to main memory.</q>
       <a href="https://youtu.be/WDIkqP4JbkE">[Scott Meyers]</a>
+    </footer>
+  </section>
+
+  <section>
+    <h2>Programming for SIMD</h2>
+
+    <ul>
+      <li>Control flow is the same for all samples (no if/else)!<br>
+        &rarr; Compute both, then choose.</li>
+      <li>Cannot use recursion.<br>
+        &rarr; Use a different algorithm.</li>
+      <li>Sample number must be a multiple of vector size.<br>
+        &rarr; Round up in memory allocation, process a few useless samples.</li>
+      <li>Vector elements must/should be contiguous in memory.<br>
+        &rarr; Prefer structure of arrays over array of structures.</li>
+      <li>Compilers are bad at vectorizing (and programmers are bad at writing vectorizable code).<br>
+        &rarr; Use intrinsic functions to force both programmers and compilers.</li>
+      <li>Along which dimension should we vectorize an image?</li>
+      <ul>
+        <li>Channels: RGB images, 4-element vectors: introduce useless 4th channel (<em>opacity</em>).<br>
+          &rarr; Store images as RGBA|RGBA|&mldr;</li>
+        <li>Rows: more flexible (works for any number of channels and any vector size).<br>
+          &rarr; For RGB images, store each channel in its own location.</li>
+        <li>Columns: bad idea (pixels are not stored contiguously).</li>
+      </ul>
+    </ul>
+
+    <footer>
+      See intrinsics references for <a href="https://www.intel.com/content/www/us/en/docs/intrinsics-guide/index.html">x86</a> and <a href="https://developer.arm.com/architectures/instruction-sets/intrinsics/">ARM</a>
+    </footer>
+  </section>
+
+  <section>
+    <h2>Programming for Multithreading</h2>
+
+    <ul>
+      <li>Multiple threads must not write to the same memory address at the same time (bug).</li>
+      <li>Multiple threads should avoid writing to neighboring memory addresses at the same time (slow).</li>
+      <li>Execution speed can vary between threads.<br>
+        Interrupted by the OS or running on different types of cores.</li>
+      <li>Synchronizing data between threads is hard (requires mutexes and atomic variables).<br>
+        Better let different threads work on unrelated problems.</li>
+      <li>Recipe: divide your image into <em>tiles</em> and process each tile in a separate thread.</li>
+      <li>Neighborhood filters require overlap between tiles to produce the correct output.</li>
+      <li>How many tiles? What is the best tile size and shape?</li>
+      <ul>
+        <li>To keep all cores busy, need much more tiles than cores<br>
+          (5-10 times more to avoid waiting for the last tile).</li>
+        <li>Creating a thread is not free, only create threads that have a significant amount of work to do<br>
+          (one thread per pixel is a very bad idea).</li>
+        <li>Square tiles are best to minimize overlap (example: 256 &times; 256).</li>
+        <li>Horizontal bands are best to have consecutive memory access (example: 4000 &times; 16).</li>
+      </ul>
+    </ul>
+
+    <footer>
+      Use <a href="https://en.cppreference.com/w/cpp/thread/thread">std::thread</a> or try <a href="https://www.openmp.org">OpenMP</a>
     </footer>
   </section>
 </section>
