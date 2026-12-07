@@ -627,10 +627,6 @@
 
   <section>
     <h2>Programming and Memory Model</h2>
-    <ul>
-      <li>GPUs achieve high throughput through extensive parallelization, necessitating specific software design approaches.</li>
-      <li>Let us take a closer look at memory first.</li>
-    </ul>
   </section>
 
   <section>
@@ -718,7 +714,7 @@
     <ul>
       <li style="list-style: none;">SIMT is a parallel program execution model GPUs are built upon.</li>
       <li style="list-style: none;">
-        <div class="highlight">
+        <div class="highlight" style="margin-top: 0.5em; margin-bottom: 0.5em;">
           It provides a hardware abstraction convenient for both programmers and hardware manufacturers to decouple the program source code and device capabilities in a scalable way.
         </div>
       </li>
@@ -803,64 +799,6 @@ int main(void) {
     </code></pre>
     <footer style="margin: 0">
       <a href="https://developer.nvidia.com/blog/easy-introduction-cuda-c-and-c/">[source]</a>
-    </footer>
-  </section>
-
-  <section>
-    <h2>Occupancy</h2>
-    <ul class="no-bullets">
-      <li>Performance is conditioned by the number of threads effectively running in parallel.
-        <ul>
-        <li><em>Register pressure</em>: amount of register memory required per thread vs the hardware capacity
-          <ul>
-            <li>Modern CUDA: 255 regular registers per thread max</li>
-            <li><em>Register spilling</em>: if the register file size is insufficient to store all registers, data is stored in global memory.</li>
-            <li>Register spilling is not allowed in all SIMT implementations and often causes a dramatic slowdown.</li>
-          </ul>
-        </li>
-        <li>Amount of shared memory per thread block vs the hardware capacity
-          <ul>
-            <li>CUDA: 48 to 327 Kbytes depending on the CUDA Compute Capability (163 on A100, 227 on H100)</li>
-            <li>OpenGL ES 3.1 Compute Shader: 16 Kbytes as the minimum required by the standard</li>
-          </ul>
-        </li>
-        <li>SM capabilities (e.g., max number of warps per SM)
-          <ul>
-            <li><em>Warp</em> (CUDA) is a group of 32 consecutive threads in a block.</li>
-            <li>CUDA: 1024 threads per thread block max</li>
-            <li>OpenGL ES 3.1 Compute Shader: 128 threads per <em>workgroup</em> as the minimum required by the standard</li>
-          </ul>
-        </li>
-        <li>Total number of SMs</li>
-        </ul>
-      </li>
-    </ul>
-    <footer>
-      <a href="https://registry.khronos.org/OpenGL/specs/es/3.1/es_spec_3.1.pdf">[OpenGL ES 3.1 Spec]</a>
-      <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html">[CUDA CC]</a>
-    </footer>
-  </section>
-
-  <section>
-    <h2>Divergent Threads</h2>
-    <pre><code data-trim data-noescape class="cpp">
-  // ...
-  int i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (mat[i] > 0) {
-    // Branch A
-  }
-  else {
-    // Branch B
-  }
-  // ...
-    </code></pre>
-    <ul>
-      <li>If condition <code>mat[i] > 0</code> or its opposite holds true for the entire warp, mostly no impact on performance.</li>
-      <li>If condition <code>mat[i] > 0</code> holds for some threads but not for others within the same warp, both branches A and B will be executed using an "active threads mask", resulting in a performance penalty.</li>
-    </ul>
-    &rightarrow; Common recommendation: align data-dependent execution paths with warp boundaries
-    <footer>
-      <a href="https://images.nvidia.com/content/volta-architecture/pdf/volta-architecture-whitepaper.pdf">[Volta whitepaper], p.26</a>
     </footer>
   </section>
 
@@ -986,6 +924,64 @@ __global__ void matrix_traversal(float *mat, int N) {
   // ...
 }
     </code></pre>
+  </section>
+
+  <section>
+    <h2>Occupancy</h2>
+    <ul class="no-bullets">
+      <li>Performance is conditioned by the number of threads effectively running in parallel.
+        <ul>
+        <li><em>Register pressure</em>: amount of register memory required per thread vs the hardware capacity
+          <ul>
+            <li>Modern CUDA: 255 regular registers per thread max</li>
+            <li><em>Register spilling</em>: if the register file size is insufficient to store all registers, data is stored in global memory.</li>
+            <li>Register spilling is not allowed in all SIMT implementations and often causes a dramatic slowdown.</li>
+          </ul>
+        </li>
+        <li>Amount of shared memory per thread block vs the hardware capacity
+          <ul>
+            <li>CUDA: 48 to 327 Kbytes depending on the CUDA Compute Capability (163 on A100, 227 on H100)</li>
+            <li>OpenGL ES 3.1 Compute Shader: 16 Kbytes as the minimum required by the standard</li>
+          </ul>
+        </li>
+        <li>SM capabilities (e.g., max number of warps per SM)
+          <ul>
+            <li><em>Warp</em> (CUDA) is a group of 32 consecutive threads in a block.</li>
+            <li>CUDA: 1024 threads per thread block max</li>
+            <li>OpenGL ES 3.1 Compute Shader: 128 threads per <em>workgroup</em> as the minimum required by the standard</li>
+          </ul>
+        </li>
+        <li>Total number of SMs</li>
+        </ul>
+      </li>
+    </ul>
+    <footer>
+      <a href="https://registry.khronos.org/OpenGL/specs/es/3.1/es_spec_3.1.pdf">[OpenGL ES 3.1 Spec]</a>
+      <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html">[CUDA CC]</a>
+    </footer>
+  </section>
+
+  <section>
+    <h2>Divergent Threads</h2>
+    <pre><code data-trim data-noescape class="cpp">
+  // ...
+  int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (mat[i] > 0) {
+    // Branch A
+  }
+  else {
+    // Branch B
+  }
+  // ...
+    </code></pre>
+    <ul>
+      <li>If condition <code>mat[i] > 0</code> or its opposite holds true for the entire warp, mostly no impact on performance.</li>
+      <li>If condition <code>mat[i] > 0</code> holds for some threads but not for others within the same warp, both branches A and B will be executed using an "active threads mask", resulting in a performance penalty.</li>
+    </ul>
+    &rightarrow; Common recommendation: align data-dependent execution paths with warp boundaries
+    <footer>
+      <a href="https://images.nvidia.com/content/volta-architecture/pdf/volta-architecture-whitepaper.pdf">[Volta whitepaper], p.26</a>
+    </footer>
   </section>
 
   <section>
