@@ -159,11 +159,6 @@
             <li>CUDA samples</li>
           </ul>
         </li>
-        <li>Digital Signal Processors (<strong>DSP</strong>)
-          <ul>
-            <li>Quick overview</li>
-          </ul>
-        </li>
       </ul>
     </li>
 
@@ -1004,54 +999,6 @@ __global__ void matrix_traversal(float *mat, int N) {
        - L1 cache can be used as program-manageable shared memory.
      - Mind data-dependent divergence.
     </textarea>
-  </section>
-</section>
-
-
-<!-- Hardware overview: DSP  -->
-<section>
-  <section>
-    <h2>Programmable Hardware Overview</h2>
-    <h3>Digital Signal Processors</h3>
-  </section>
-
-  <section>
-    <h2>DSP: Overview (Hexagon V67 Example)</h2>
-    <ul>
-      <li>Implements a specific instruction set with SIMD extensions
-        <ul>
-          <li><em>VLIW (Very Long Instruction Word)</em>: independent instructions are grouped in packets at compile time for parallel execution.</li>
-        </ul>
-      </li>
-      <li>May run multiple hardware threads</li>
-      <li>Handles integer, fixed- and floating-point compute, as well as special data types (e.g. complex numbers)</li>
-      <li>Instruction set includes "special-purpose" application-specific instructions
-        <ul>
-          <li>Video coding</li>
-          <li>Software-defined radio</li>
-          <li>Checksum computation</li>
-          <li>...</li>
-        </ul>
-      </li>
-      <li>Building programs requires a specific SDK</li>
-    </ul>
-    <footer>
-      <a href="https://web.archive.org/web/20230205130426/https://developer.qualcomm.com/qfile/67417/80-n2040-45_b_qualcomm_hexagon_v67_programmer_reference_manual.pdf">[Hexagon V67 reference manual]</a>
-    </footer>
-  </section>
-
-  <section>
-    <h2>Benchmarks?</h2>
-    <ul class="no-bullets">
-      <li>Public vanilla FLOPS benchmarks are hard to find.</li>
-      <li>From an ML perspective: <a href="https://ai-benchmark.com/ranking_detailed.html">AI benchmark</a> or <a href="https://web.archive.org/web/20230917213558/https://developer.qualcomm.com/sites/default/files/docs/snpe/benchmark_mobilenet_ssd.html">MobileNet SSD SNPE sample</a>
-        <ul>
-          <li>DSP is much beefier compared to GPU and CPU.</li>
-          <li>For neural network inference, it is essentially a fixed-point machine though: it requires <em>quantized models</em>.</li>
-          <li>Usable by means of Qualcomm Snapdragon Neural Processing Engine (SNPE) SDK and Android NNAPI (e.g., TensorFlow Lite)</li>
-        </ul>
-      </li>
-    </ul>
   </section>
 </section>
 
