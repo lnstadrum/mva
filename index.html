@@ -588,19 +588,12 @@
 
   <section>
     <h2>GPU Compute Evolution: These Days</h2>
-    <ul>
-      <li><em>Quadro RTX 6000</em> (Turing architecture, 2018):
-        <ul class="no-bullets">
-          <li><strong>16.3 TFLOPS</strong> single precision FP</li>
-          <li><strong>32.6 TFLOPS</strong> half precision FP</li>
-          <li><strong>130.5 TFLOPS</strong> half precision FP with Tensor Cores (introduced with Volta in 2017)</li>
-        </ul>
-      </li>
+    <ul class="smaller">
       <li><em>A100</em> (Ampere architecture, 2020):
         <ul class="no-bullets">
           <li><strong>19.5 TFLOPS</strong> single precision FP</li>
           <li><strong>156 TFLOPS</strong> TF32 (FP32 range, FP16 precision) with Tensor Cores <span style="color: red">(new)</span></li>
-          <li><strong>312 TFLOPS</strong> half precision FP with Tensor Cores</li>
+          <li><strong>312 TFLOPS</strong> half precision FP with Tensor Cores (introduced with Volta in 2017)</li>
         </ul>
       </li>
       <li><em>H100</em> (Hopper architecture, 2022; preliminary figures for the PCIe card):
@@ -611,11 +604,27 @@
           <li><strong>1600 TFLOPS</strong> 8-bit FP with Tensor Cores <span style="color: red">(new)</span></li>
         </ul>
       </li>
+      <li><em>B200</em> (Blackwell architecture, 2024; per GPU in GB200 systems):
+        <ul class="no-bullets">
+          <li><strong>80 TFLOPS</strong> single precision FP</li>
+          <li><strong>2500 TFLOPS</strong> half precision FP with Tensor Cores</li>
+          <li><strong>10,000 TFLOPS</strong> 4-bit FP with Tensor Cores <span style="color: red">(new)</span></li>
+        </ul>
+      </li>
+      <li><em>Rubin</em> (Rubin architecture, 2026; preliminary figures):
+        <ul class="no-bullets">
+          <li><strong>130 TFLOPS</strong> single precision FP</li>
+          <li><strong>4000 TFLOPS</strong> half precision FP with Tensor Cores</li>
+          <li><strong>35,000 TFLOPS</strong> 4-bit FP with Tensor Cores</li>
+        </ul>
+      </li>
     </ul>
     <footer style="margin: 0">
-      <a href="https://developer.nvidia.com/blog/nvidia-turing-architecture-in-depth/">[Turing]</a>
+      Tensor Core figures are without sparsity (Nvidia's headline 4-bit figures, 20 PFLOPS for Blackwell and 50 PFLOPS for Rubin, are with sparsity).
       <a href="https://developer.nvidia.com/blog/nvidia-ampere-architecture-in-depth/">[Ampere]</a>
       <a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/">[Hopper]</a>
+      <a href="https://www.nvidia.com/en-us/data-center/gb200-nvl72/">[Blackwell]</a>
+      <a href="https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/">[Rubin]</a>
       <a href="https://arxiv.org/pdf/2209.05433.pdf">[FP8 whitepaper]</a>
     </footer>
   </section>
@@ -729,13 +738,34 @@
           <li>The grid configuration is set when launching the program.</li>
         </ul>
       </li>
-      <li>At runtime, the same instruction is issued in multiple threads, <em>potentially</em> running in parallel.</li>
     </ul>
   </section>
 
   <section data-markdown>
     <textarea data-template>
-    ## CUDA Kernel Example
+      ## SIMT Execution Model
+
+       - At runtime, the same instruction is issued to multiple threads, *potentially* running in parallel.
+       - On Nvidia GPUs, instructions are issued per *warp*, a group of 32 consecutive threads of the same block.
+          - A warp executes one common instruction at a time, in a SIMD-like fashion.
+          - Unlike SIMD, the vector width is hidden from the program: every thread has its own registers and program counter and is free to branch.
+       - Every SM hosts multiple *resident warps* (up to 64 on A100) and advances them in turns.
+          - Their state (program counters, registers) stays on chip: switching between warps costs nothing.
+          - At every cycle, a *warp scheduler* (4 per SM on Ampere) picks a warp that is ready and issues its next instruction.
+          - A given warp is ready for execution when it is not waiting for a previous operation to complete, typically a memory read.
+       - This is how GPUs hide memory latency: while some warps wait for data, the SM executes the other ones.
+          - Unlike CPUs: no out-of-order execution, no branch prediction, no speculation.
+          - This requires enough resident warps per SM (see *occupancy* later).
+
+      <footer style="margin: 0">
+        <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/03-advanced/advanced-kernel-programming.html#hardware-implementation">[CUDA Programming Guide]</a>
+      </footer>
+    </textarea>
+  </section>
+
+  <section data-markdown>
+    <textarea data-template>
+    ## A Brief Introduction to CUDA
      - The following program evaluates the expression <code>a*x<sub>i</sub>+y<sub>i</sub></code>
        - <code>x</code> and <code>y</code> are large arrays of the same size.
        - <code>a</code> is a constant.
@@ -753,7 +783,6 @@
   </section>
 
   <section>
-    <h2>CUDA Kernel Example</h2>
     <pre class="stretch"><code data-trim data-noescape style="font-size: 0.9em; line-height: 1.2;" class="cpp">
 #include &lt;cstdio&gt;
 #include &lt;vector&gt;
